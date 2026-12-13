@@ -10,7 +10,7 @@ import (
 )
 
 func TestSendFullBody(t *testing.T) {
-	c, reqs := fake(t, reply{Status: 200, Header: map[string]string{"X-Courier-Request-Id": "req_1"},
+	c, reqs := fake(t, reply{Status: 200, Header: map[string]string{"X-Ownsend-Request-Id": "req_1"},
 		Body: `{"id":"em_01M976F6YNPKKBE4TGS9VW0RTG","message_id":"<x@mail.example.com>"}`})
 	res, err := c.Emails.Send(context.Background(), &SendEmailRequest{
 		From:    "Shop <noreply@mail.example.com>",
@@ -131,7 +131,7 @@ func TestGetEmail(t *testing.T) {
 		"subject": "Your receipt", "html": null, "text": "Thanks",
 		"created_at": "2026-12-06T10:21:04.512Z", "last_event": "delivered", "scheduled_at": null,
 		"sandbox": true, "some_future_field": {"x": 1},
-		"courier": {"status": "sent", "cf_message_id": "cf1", "rfc_message_id": "<r@x>", "reason": null, "extra": 1,
+		"ownsend": {"status": "sent", "cf_message_id": "cf1", "rfc_message_id": "<r@x>", "reason": null, "extra": 1,
 			"recipients": [{"address": "ann@example.org", "field": "to", "status": "delivered", "terminal": true, "stale": false, "reason": null, "last_event_at": "2026-12-06T10:21:09.108Z"}]}
 	}`})
 	e, err := c.Emails.Get(context.Background(), "em_01M976F6YNPKKBE4TGS9VW0RTG")
@@ -150,15 +150,15 @@ func TestGetEmail(t *testing.T) {
 	if !e.CreatedAt.Equal(time.Date(2026, 12, 6, 10, 21, 4, 512e6, time.UTC)) {
 		t.Errorf("created_at %v", e.CreatedAt)
 	}
-	rc := e.Courier.Recipients
-	if e.Courier.Status != "sent" || e.Courier.RFCMessageID != "<r@x>" || len(rc) != 1 || rc[0].Status != "delivered" || !rc[0].Terminal || rc[0].LastEventAt == nil {
-		t.Errorf("courier %+v", e.Courier)
+	rc := e.Ownsend.Recipients
+	if e.Ownsend.Status != "sent" || e.Ownsend.RFCMessageID != "<r@x>" || len(rc) != 1 || rc[0].Status != "delivered" || !rc[0].Terminal || rc[0].LastEventAt == nil {
+		t.Errorf("ownsend %+v", e.Ownsend)
 	}
 }
 
 func TestGetEmailMinimal(t *testing.T) {
 	// sandbox absent, reply_to null, last_event null, scheduled.
-	c, _ := fake(t, reply{Body: `{"object":"email","id":"em_1","from":"a@x","to":["b@y"],"cc":[],"bcc":[],"reply_to":null,"subject":"s","html":null,"text":null,"created_at":"2026-12-06T10:21:04.512Z","last_event":"scheduled","scheduled_at":"2026-12-07T09:00:00.000Z","courier":{"status":"accepted","cf_message_id":null,"rfc_message_id":null,"reason":null,"recipients":[]}}`})
+	c, _ := fake(t, reply{Body: `{"object":"email","id":"em_1","from":"a@x","to":["b@y"],"cc":[],"bcc":[],"reply_to":null,"subject":"s","html":null,"text":null,"created_at":"2026-12-06T10:21:04.512Z","last_event":"scheduled","scheduled_at":"2026-12-07T09:00:00.000Z","ownsend":{"status":"accepted","cf_message_id":null,"rfc_message_id":null,"reason":null,"recipients":[]}}`})
 	e, err := c.Emails.Get(context.Background(), "em_1")
 	if err != nil {
 		t.Fatal(err)

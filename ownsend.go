@@ -37,7 +37,7 @@ import (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.1.1"
+const Version = "0.2.0"
 
 // Environment variables read by NewClient when its arguments are empty.
 const (
@@ -55,7 +55,7 @@ const (
 )
 
 // RequestIDHeader is the response header that carries the server's request id.
-const RequestIDHeader = "X-Courier-Request-Id"
+const RequestIDHeader = "X-Ownsend-Request-Id"
 
 // Client talks to one Ownsend install with one app key. It is safe for
 // concurrent use.

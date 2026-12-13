@@ -236,7 +236,7 @@ func TestRequestsGoUnderAPIPath(t *testing.T) {
 // --- errors ---
 
 func TestErrorEnvelope(t *testing.T) {
-	c, _ := fake(t, reply{Status: 422, Header: map[string]string{"X-Courier-Request-Id": "req_abc"},
+	c, _ := fake(t, reply{Status: 422, Header: map[string]string{"X-Ownsend-Request-Id": "req_abc"},
 		Body: `{"statusCode":422,"name":"validation_error","message":"subject is required."}`})
 	_, err := c.Emails.Send(context.Background(), &SendEmailRequest{From: "a@b.c"}, nil)
 	var e *Error
@@ -255,7 +255,7 @@ func TestErrorEnvelope(t *testing.T) {
 }
 
 func TestErrorRetryAfter(t *testing.T) {
-	c, _ := fake(t, reply{Status: 429, Header: map[string]string{"Retry-After": "17", "X-Courier-Request-Id": "req_rl"},
+	c, _ := fake(t, reply{Status: 429, Header: map[string]string{"Retry-After": "17", "X-Ownsend-Request-Id": "req_rl"},
 		Body: `{"statusCode":429,"name":"rate_limit_exceeded","message":"This app may send 10 messages per minute. Nothing was sent."}`})
 	_, err := c.Batch.Send(context.Background(), []SendEmailRequest{{To: []string{"a@b.c"}}}, nil)
 	var e *Error

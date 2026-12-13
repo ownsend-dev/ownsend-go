@@ -1,7 +1,7 @@
 // Package webhook verifies and decodes the webhooks an Ownsend install posts
 // to an app (email and inbound events) and to the owner (alerts).
 //
-// Each request carries a Courier-Signature header,
+// Each request carries a Ownsend-Signature header,
 // "t=<unix seconds>,v1=<hex>[,v1=<hex>]". Each v1 is HMAC-SHA256 over
 // "<t>.<raw body>", keyed with one signing secret (the whole "whsec_..."
 // string as given), hex encoded. A second v1 is present while a rotated
@@ -24,9 +24,9 @@ import (
 
 // Request headers of a webhook delivery.
 const (
-	SignatureHeader  = "Courier-Signature"
-	EventIDHeader    = "Courier-Event-Id"
-	DeliveryIDHeader = "Courier-Delivery-Id"
+	SignatureHeader  = "Ownsend-Signature"
+	EventIDHeader    = "Ownsend-Event-Id"
+	DeliveryIDHeader = "Ownsend-Delivery-Id"
 )
 
 // DefaultTolerance is how far the signature's timestamp may be from now.
@@ -109,7 +109,7 @@ type InboundData struct {
 	Inbound ownsend.InboundMessage `json:"inbound"`
 }
 
-// AlertData is the data of an alert.* event. alert.test carries only Courier.
+// AlertData is the data of an alert.* event. alert.test carries only Ownsend.
 type AlertData struct {
 	ID         string     `json:"id"`
 	Kind       string     `json:"kind"`
@@ -119,8 +119,8 @@ type AlertData struct {
 	ResolvedAt *time.Time `json:"resolved_at"`
 	Text       string     `json:"text"`
 	Link       string     `json:"link"`
-	// Courier is the install's host.
-	Courier string `json:"courier"`
+	// Ownsend is the host of the install that sent the alert.
+	Ownsend string `json:"ownsend"`
 }
 
 // EmailData decodes the data of an email.* event.
@@ -289,7 +289,7 @@ func sign(secret string, t int64, payload []byte) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// Sign builds a Courier-Signature header for payload at time t, with one v1
+// Sign builds a Ownsend-Signature header for payload at time t, with one v1
 // per secret, exactly as the server does. It is meant for testing your
 // webhook handler.
 func Sign(payload []byte, t time.Time, secrets ...string) string {

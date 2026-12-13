@@ -19,6 +19,8 @@ go get github.com/ownsend-dev/ownsend-go
 import "github.com/ownsend-dev/ownsend-go"
 ```
 
+This version needs Ownsend 0.1.36 or later: on an older install `Error.RequestID` is empty and `webhook.SignatureHeader` names a header that install does not send, because both headers were renamed then, as was the `ownsend` object of an email (`Email.Ownsend`, `courier` before).
+
 ## Quick start
 
 Every Ownsend install is its own server, so there is no default base URL: give the client your install's URL and an app key from the dashboard.
@@ -126,8 +128,8 @@ _, err = client.Emails.Cancel(ctx, res.ID)
 
 ```go
 email, err := client.Emails.Get(ctx, "em_01M976F6YNPKKBE4TGS9VW0RTG")
-fmt.Println(email.LastEvent, email.Courier.Status)
-for _, r := range email.Courier.Recipients {
+fmt.Println(email.LastEvent, email.Ownsend.Status)
+for _, r := range email.Ownsend.Recipients {
 	fmt.Println(r.Address, r.Status, r.Terminal)
 }
 ```
@@ -192,7 +194,7 @@ If the callback returns an error, `ListAll` stops and returns it together with t
 
 ## Types
 
-Response fields that the server may send as `null` are plain Go strings where an empty string means absent (for example `Email.Courier.Reason`, `InboundSummary.Subject`, `InboundList.NextBefore`). Fields where empty and absent differ are pointers (`Email.HTML`, `Email.Text`, `Email.ScheduledAt`, `InboundMessage.FromAddr`, `InboundMessage.Rule`). In requests, an empty field is left out: `HTML: ""` means no HTML part, and `ReplyTo` is a single address, so a template's reply-to cannot be cleared from the Go SDK yet (leave it empty to use the template's).
+Response fields that the server may send as `null` are plain Go strings where an empty string means absent (for example `Email.Ownsend.Reason`, `InboundSummary.Subject`, `InboundList.NextBefore`). Fields where empty and absent differ are pointers (`Email.HTML`, `Email.Text`, `Email.ScheduledAt`, `InboundMessage.FromAddr`, `InboundMessage.Rule`). In requests, an empty field is left out: `HTML: ""` means no HTML part, and `ReplyTo` is a single address, so a template's reply-to cannot be cleared from the Go SDK yet (leave it empty to use the template's).
 
 ## Errors
 
@@ -203,7 +205,7 @@ _, err := client.Emails.Send(ctx, req, nil)
 var apiErr *ownsend.Error
 if errors.As(err, &apiErr) {
 	fmt.Println(apiErr.StatusCode, apiErr.Name, apiErr.Message)
-	fmt.Println(apiErr.RequestID)  // X-Courier-Request-Id: quote it when reporting a problem
+	fmt.Println(apiErr.RequestID)  // X-Ownsend-Request-Id: quote it when reporting a problem
 	fmt.Println(apiErr.RetryAfter) // from Retry-After, 0 when absent
 	switch apiErr.Name {
 	case ownsend.NameValidationError, ownsend.NameForbiddenSender:
@@ -247,7 +249,7 @@ Do not resend a 202 (`Status == "unknown"`) without the same idempotency key: it
 
 ## Webhooks
 
-Ownsend signs each webhook with the `Courier-Signature` header. Verify it against the raw request body, before parsing, with the `webhook` package:
+Ownsend signs each webhook with the `Ownsend-Signature` header. (It has this name since Ownsend 0.1.36; before, it was `Courier-Signature`.) Verify it against the raw request body, before parsing, with the `webhook` package:
 
 ```go
 import "github.com/ownsend-dev/ownsend-go/webhook"

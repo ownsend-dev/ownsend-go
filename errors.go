@@ -57,7 +57,7 @@ type Error struct {
 	Name string
 	// Message is the human-readable explanation.
 	Message string
-	// RequestID is the X-Courier-Request-Id response header, if any. Quote it
+	// RequestID is the X-Ownsend-Request-Id response header, if any. Quote it
 	// when reporting a problem.
 	RequestID string
 	// RetryAfter is the Retry-After response header, or 0 when absent.

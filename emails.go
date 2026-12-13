@@ -184,11 +184,11 @@ type Email struct {
 	ScheduledAt *time.Time `json:"scheduled_at"`
 	// Sandbox is true for an email sent with an os_test_ key.
 	Sandbox bool         `json:"sandbox"`
-	Courier EmailCourier `json:"courier"`
+	Ownsend EmailOwnsend `json:"ownsend"`
 }
 
-// EmailCourier is Ownsend's extension to the email object.
-type EmailCourier struct {
+// EmailOwnsend is Ownsend's extension to the email object.
+type EmailOwnsend struct {
 	Status       string           `json:"status"`
 	CFMessageID  string           `json:"cf_message_id"`
 	RFCMessageID string           `json:"rfc_message_id"`
