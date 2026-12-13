@@ -4,7 +4,7 @@
 // key (os_test_...), which checks everything but never hands mail to
 // Cloudflare:
 //
-//	OWNSEND_E2E_BASE_URL=https://courier.example.com \
+//	OWNSEND_E2E_BASE_URL=https://ownsend.example.com \
 //	OWNSEND_E2E_KEY=os_test_... \
 //	OWNSEND_E2E_FROM=e2e@mail.example.com \
 //	OWNSEND_E2E_TO=someone@example.org \

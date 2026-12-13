@@ -140,7 +140,7 @@ func TestVerifyTable(t *testing.T) {
 }
 
 func TestVerifyDefaultsToNow(t *testing.T) {
-	body := `{"type":"alert.test","created_at":"2026-12-13T10:00:00.000Z","text":"Ownsend: test alert.","content":"Ownsend: test alert.","data":{"courier":"courier.example.com"}}`
+	body := `{"type":"alert.test","created_at":"2026-12-13T10:00:00.000Z","text":"Ownsend: test alert.","content":"Ownsend: test alert.","data":{"courier":"ownsend.example.com"}}`
 	h := serverSignPayload([]string{"whsec_a"}, body, time.Now().Unix())
 	ev, err := Verify([]byte(body), h, "whsec_a")
 	if err != nil {
@@ -150,7 +150,7 @@ func TestVerifyDefaultsToNow(t *testing.T) {
 		t.Errorf("got %+v", ev)
 	}
 	a, err := ev.AlertData()
-	if err != nil || a.Courier != "courier.example.com" {
+	if err != nil || a.Courier != "ownsend.example.com" {
 		t.Errorf("alert data %+v %v", a, err)
 	}
 	old := serverSignPayload([]string{"whsec_a"}, body, time.Now().Add(-10*time.Minute).Unix())

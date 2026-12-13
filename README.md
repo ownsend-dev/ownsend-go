@@ -24,7 +24,7 @@ import "github.com/ownsend-dev/ownsend-go"
 Every Ownsend install is its own server, so there is no default base URL: give the client your install's URL and an app key from the dashboard.
 
 ```go
-client, err := ownsend.NewClient("os_live_…", "https://courier.example.com")
+client, err := ownsend.NewClient("os_live_…", "https://ownsend.example.com")
 if err != nil {
 	log.Fatal(err)
 }
@@ -48,7 +48,7 @@ With empty arguments, `NewClient` reads `OWNSEND_API_KEY` and `OWNSEND_BASE_URL`
 client, err := ownsend.NewClient("", "")
 ```
 
-The base URL may be written with or without `/api` and a trailing slash: `https://courier.example.com`, `https://courier.example.com/`, `https://courier.example.com/api` and `https://courier.example.com/api/` are the same. It must be https; plain http is accepted only for `localhost` and `127.0.0.1` during development.
+The base URL may be written with or without `/api` and a trailing slash: `https://ownsend.example.com`, `https://ownsend.example.com/`, `https://ownsend.example.com/api` and `https://ownsend.example.com/api/` are the same. It must be https; plain http is accepted only for `localhost` and `127.0.0.1` during development.
 
 Options:
 
@@ -300,7 +300,7 @@ go test -race ./...
 The end-to-end tests run against a real install, with a sandbox key, only when asked:
 
 ```sh
-OWNSEND_E2E_BASE_URL=https://courier.example.com OWNSEND_E2E_KEY=os_test_… \
+OWNSEND_E2E_BASE_URL=https://ownsend.example.com OWNSEND_E2E_KEY=os_test_… \
 OWNSEND_E2E_FROM=e2e@mail.example.com OWNSEND_E2E_TO=someone@example.org \
 go test -tags e2e -run E2E -v .
 ```

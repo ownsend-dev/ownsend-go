@@ -119,12 +119,12 @@ func assertJSON(t *testing.T, body []byte, want string) {
 
 func TestNewClientEnvFallback(t *testing.T) {
 	t.Setenv(EnvAPIKey, "cr_live_legacy_key")
-	t.Setenv(EnvBaseURL, "https://courier.example.com/")
+	t.Setenv(EnvBaseURL, "https://ownsend.example.com/")
 	c, err := NewClient("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.apiKey != "cr_live_legacy_key" || c.BaseURL() != "https://courier.example.com/api" {
+	if c.apiKey != "cr_live_legacy_key" || c.BaseURL() != "https://ownsend.example.com/api" {
 		t.Errorf("got key %q base %q", c.apiKey, c.BaseURL())
 	}
 	// Arguments win over the environment.
@@ -161,22 +161,22 @@ func TestBaseURLNormalisation(t *testing.T) {
 		in, want string
 		bad      bool
 	}{
-		{in: "https://courier.example.com", want: "https://courier.example.com/api"},
-		{in: "https://courier.example.com/", want: "https://courier.example.com/api"},
-		{in: "https://courier.example.com/api", want: "https://courier.example.com/api"},
-		{in: "https://courier.example.com/api/", want: "https://courier.example.com/api"},
-		{in: "  https://courier.example.com/api//  ", want: "https://courier.example.com/api"},
-		{in: "https://courier.example.com:8443", want: "https://courier.example.com:8443/api"},
+		{in: "https://ownsend.example.com", want: "https://ownsend.example.com/api"},
+		{in: "https://ownsend.example.com/", want: "https://ownsend.example.com/api"},
+		{in: "https://ownsend.example.com/api", want: "https://ownsend.example.com/api"},
+		{in: "https://ownsend.example.com/api/", want: "https://ownsend.example.com/api"},
+		{in: "  https://ownsend.example.com/api//  ", want: "https://ownsend.example.com/api"},
+		{in: "https://ownsend.example.com:8443", want: "https://ownsend.example.com:8443/api"},
 		{in: "https://example.com/mail/api/", want: "https://example.com/mail/api"},
 		{in: "http://localhost:8787", want: "http://localhost:8787/api"},
 		{in: "http://127.0.0.1:8787/api/", want: "http://127.0.0.1:8787/api"},
 		{in: "http://[::1]:8787", want: "http://[::1]:8787/api"},
-		{in: "http://courier.example.com", bad: true},
-		{in: "ftp://courier.example.com", bad: true},
-		{in: "courier.example.com", bad: true},
+		{in: "http://ownsend.example.com", bad: true},
+		{in: "ftp://ownsend.example.com", bad: true},
+		{in: "ownsend.example.com", bad: true},
 		{in: "https://", bad: true},
-		{in: "https://user:pw@courier.example.com", bad: true},
-		{in: "https://courier.example.com/api?x=1", bad: true},
+		{in: "https://user:pw@ownsend.example.com", bad: true},
+		{in: "https://ownsend.example.com/api?x=1", bad: true},
 		{in: "://bad", bad: true},
 	}
 	for _, tc := range cases {

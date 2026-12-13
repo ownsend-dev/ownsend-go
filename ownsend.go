@@ -2,7 +2,7 @@
 // Resend-compatible transactional email API that runs as a Cloudflare Worker.
 //
 // Every Ownsend install is its own server, so there is no default base URL:
-// pass your install's URL (for example https://courier.example.com) and an app
+// pass your install's URL (for example https://ownsend.example.com) and an app
 // key, or set OWNSEND_BASE_URL and OWNSEND_API_KEY.
 //
 //	client, err := ownsend.NewClient("", "") // reads the environment
@@ -145,7 +145,7 @@ func NewClient(apiKey, baseURL string, opts ...Option) (*Client, error) {
 		return nil, errors.New("ownsend: missing API key: pass one to NewClient or set " + EnvAPIKey)
 	}
 	if strings.TrimSpace(c.baseURL) == "" {
-		return nil, errors.New("ownsend: missing base URL: pass your install's URL (such as https://courier.example.com) to NewClient or set " + EnvBaseURL)
+		return nil, errors.New("ownsend: missing base URL: pass your install's URL (such as https://ownsend.example.com) to NewClient or set " + EnvBaseURL)
 	}
 	norm, err := normalizeBaseURL(c.baseURL)
 	if err != nil {
@@ -169,7 +169,7 @@ func normalizeBaseURL(raw string) (string, error) {
 		return "", fmt.Errorf("ownsend: invalid base URL %q: %w", raw, err)
 	}
 	if u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", fmt.Errorf("ownsend: invalid base URL %q: want an absolute URL such as https://courier.example.com", raw)
+		return "", fmt.Errorf("ownsend: invalid base URL %q: want an absolute URL such as https://ownsend.example.com", raw)
 	}
 	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", fmt.Errorf("ownsend: invalid base URL %q: it must not carry credentials, a query or a fragment", raw)

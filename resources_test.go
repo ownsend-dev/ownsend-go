@@ -390,8 +390,8 @@ func TestInboundGet(t *testing.T) {
 		"parsed": true, "note": null,
 		"text": "Hi", "html": null,
 		"headers": [{ "name": "Received", "value": "x" }], "headers_truncated": false,
-		"attachments": [{ "n": 0, "filename": "invoice.pdf", "content_type": "application/pdf", "size": 41200, "content_id": null, "related": false, "url": "https://courier.example.com/api/inbound/in_01M97/attachments/0" }],
-		"raw_url": "https://courier.example.com/api/inbound/in_01M97/raw",
+		"attachments": [{ "n": 0, "filename": "invoice.pdf", "content_type": "application/pdf", "size": 41200, "content_id": null, "related": false, "url": "https://ownsend.example.com/api/inbound/in_01M97/attachments/0" }],
+		"raw_url": "https://ownsend.example.com/api/inbound/in_01M97/raw",
 		"expires_at": "2027-01-05T11:02:13.004Z"
 	}`})
 	m, err := c.Inbound.Get(context.Background(), "in_01M97")
