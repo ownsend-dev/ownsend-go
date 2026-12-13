@@ -469,3 +469,69 @@ func TestInboundListAllFollowsNextAfter(t *testing.T) {
 		t.Errorf("requests %+v", *reqs)
 	}
 }
+
+func TestInboundListAllStopsOnCancel(t *testing.T) {
+	c, reqs := fake(t, inboundPage(true, "ic_3", 1, 2, 3))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var seen []string
+	next, err := c.Inbound.ListAll(ctx, "ic_0", 0, func(s InboundSummary) error {
+		seen = append(seen, s.ID)
+		if s.ID == "in_2" {
+			cancel()
+		}
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || next != "ic_2" || strings.Join(seen, ",") != "in_1,in_2" {
+		t.Errorf("next %q err %v seen %v", next, err, seen)
+	}
+	if len(*reqs) != 1 {
+		t.Errorf("%d requests after cancel", len(*reqs))
+	}
+}
+
+func TestDownloadLimit(t *testing.T) {
+	big := strings.Repeat("x", 1024)
+	c, _ := fake(t, reply{Header: map[string]string{"Content-Type": "message/rfc822"}, Body: big},
+		reply{Header: map[string]string{"Content-Type": "application/pdf"}, Body: big},
+		reply{Header: map[string]string{"Content-Type": "message/rfc822"}, Body: big})
+	c.maxDown = 1000
+	_, err := c.Inbound.Raw(context.Background(), "in_1")
+	var e *Error
+	if !errors.As(err, &e) || e.Name != NameApplicationError || !strings.Contains(e.Message, "exceeds the limit of 1000 bytes") || e.StatusCode != 200 {
+		t.Errorf("raw: %v", err)
+	}
+	if _, err := c.Inbound.Attachment(context.Background(), "in_1", 0); !errors.As(err, &e) || e.Name != NameApplicationError {
+		t.Errorf("attachment: %v", err)
+	}
+	c.maxDown = 1024 // exactly at the limit is fine
+	if b, err := c.Inbound.Raw(context.Background(), "in_1"); err != nil || len(b) != 1024 {
+		t.Errorf("at limit: %d %v", len(b), err)
+	}
+}
+
+func TestWithMaxDownloadBytes(t *testing.T) {
+	c, err := NewClient("k", "https://x.example.com", WithMaxDownloadBytes(5))
+	if err != nil || c.maxDown != 5 {
+		t.Errorf("got %d %v", c.maxDown, err)
+	}
+	c, _ = NewClient("k", "https://x.example.com", WithMaxDownloadBytes(0))
+	if c.maxDown != DefaultMaxDownloadBytes {
+		t.Errorf("default: %d", c.maxDown)
+	}
+}
+
+func TestJSONResponseLimit(t *testing.T) {
+	// A JSON answer over DefaultMaxResponseBytes is refused, even though downloads may be larger.
+	body := `{"object":"email","id":"em_1","subject":"` + strings.Repeat("x", int(DefaultMaxResponseBytes)) + `"}`
+	c, _ := fake(t, reply{Body: body}, reply{Status: 500, Body: body})
+	_, err := c.Emails.Get(context.Background(), "em_1")
+	var e *Error
+	if !errors.As(err, &e) || e.Name != NameApplicationError || !strings.Contains(e.Message, "exceeds the limit") {
+		t.Errorf("success body: %v", err)
+	}
+	_, err = c.Emails.Get(context.Background(), "em_1")
+	if !errors.As(err, &e) || e.Name != NameApplicationError || e.StatusCode != 500 || !strings.Contains(e.Message, "exceeds the limit") {
+		t.Errorf("error body: %v", err)
+	}
+}

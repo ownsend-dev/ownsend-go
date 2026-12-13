@@ -45,6 +45,15 @@ const (
 	EnvBaseURL = "OWNSEND_BASE_URL"
 )
 
+// Default response size limits. JSON answers and error bodies above
+// DefaultMaxResponseBytes, and downloads (Inbound.Raw, Inbound.Attachment)
+// above DefaultMaxDownloadBytes, are refused with an application_error.
+// The server's message limit is 25 MiB.
+const (
+	DefaultMaxResponseBytes int64 = 10 << 20
+	DefaultMaxDownloadBytes int64 = 64 << 20
+)
+
 // RequestIDHeader is the response header that carries the server's request id.
 const RequestIDHeader = "X-Courier-Request-Id"
 
@@ -55,6 +64,7 @@ type Client struct {
 	baseURL    string
 	httpClient *http.Client
 	userAgent  string
+	maxDown    int64
 
 	// Emails sends, reads, reschedules and cancels emails.
 	Emails *EmailsService
@@ -73,6 +83,17 @@ func WithHTTPClient(hc *http.Client) Option {
 	return func(c *Client) {
 		if hc != nil {
 			c.httpClient = hc
+		}
+	}
+}
+
+// WithMaxDownloadBytes sets the largest body Inbound.Raw and
+// Inbound.Attachment accept (default DefaultMaxDownloadBytes). A larger body
+// is an *Error named application_error. Values of 0 or less keep the default.
+func WithMaxDownloadBytes(n int64) Option {
+	return func(c *Client) {
+		if n > 0 {
+			c.maxDown = n
 		}
 	}
 }
@@ -108,6 +129,7 @@ func NewClient(apiKey, baseURL string, opts ...Option) (*Client, error) {
 		baseURL:    baseURL,
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 		userAgent:  "ownsend-go/" + Version,
+		maxDown:    DefaultMaxDownloadBytes,
 	}
 	for _, o := range opts {
 		o(c)
@@ -179,6 +201,8 @@ type request struct {
 	body    any // marshalled as JSON when non-nil
 	headers map[string]string
 	accept  string
+	// download marks a binary download, read up to the download limit.
+	download bool
 }
 
 // do sends r and returns the response with its body fully read. A non-2xx
@@ -222,9 +246,22 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 		return nil, nil, &Error{Name: NameNetworkError, Message: err.Error(), Err: err}
 	}
 	defer res.Body.Close()
-	data, err := io.ReadAll(res.Body)
+	limit := DefaultMaxResponseBytes
+	ok2xx := res.StatusCode >= 200 && res.StatusCode <= 299
+	if r.download && ok2xx {
+		limit = c.maxDown
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if err != nil {
 		return nil, nil, &Error{Name: NameNetworkError, Message: "reading response: " + err.Error(), RequestID: res.Header.Get(RequestIDHeader), Err: err}
+	}
+	if int64(len(data)) > limit {
+		return nil, nil, &Error{
+			StatusCode: res.StatusCode,
+			Name:       NameApplicationError,
+			Message:    fmt.Sprintf("response body exceeds the limit of %d bytes", limit),
+			RequestID:  res.Header.Get(RequestIDHeader),
+		}
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return res, data, errorFromResponse(res, data)

@@ -59,6 +59,8 @@ client, err := ownsend.NewClient(key, baseURL,
 )
 ```
 
+Response bodies are capped: JSON answers and error bodies at 10 MiB, downloads (`Inbound.Raw`, `Inbound.Attachment`) at 64 MiB by default, or the value of `ownsend.WithMaxDownloadBytes(n)`. A larger body is an `*ownsend.Error` named `application_error`.
+
 ### Keys
 
 - `os_live_…` keys send for real.
@@ -90,8 +92,8 @@ res, err := client.Emails.Send(ctx, &ownsend.SendEmailRequest{
 
 An answer is one of:
 
-- HTTP 200: `res.ID` and `res.MessageID` (the RFC Message-ID, for `In-Reply-To` in later mail).
-- HTTP 202: `res.Status == ownsend.SendStatusUnknown`. Cloudflare did not answer within 15 seconds. This is not an error and the email is not lost: do not retry it. Reconciliation settles the recipients and webhooks follow.
+- HTTP 200: `res.ID`, and usually `res.MessageID` (the RFC Message-ID, for `In-Reply-To` in later mail). Scheduled sends and some replays return only the id, so `MessageID` may be empty.
+- HTTP 202: `res.Status == ownsend.SendStatusUnknown`. Cloudflare's answer was missing or unreadable (no answer within 15 seconds, a Cloudflare 5xx, a transport failure or a malformed answer); the outcome is unknown and settles later (webhooks, `Emails.Get`). This is not an error. Do not resend it without the same idempotency key.
 
 `res.Replayed` is true when the server returned the stored answer for an Idempotency-Key it had already seen.
 
@@ -188,6 +190,10 @@ if err != nil {
 
 If the callback returns an error, `ListAll` stops and returns it together with the cursor of the last message the callback accepted, so the next poll resumes without skipping or repeating anything.
 
+## Types
+
+Response fields that the server may send as `null` are plain Go strings where an empty string means absent (for example `Email.Courier.Reason`, `InboundSummary.Subject`, `InboundList.NextBefore`). Fields where empty and absent differ are pointers (`Email.HTML`, `Email.Text`, `Email.ScheduledAt`, `InboundMessage.FromAddr`, `InboundMessage.Rule`). In requests, an empty field is left out: `HTML: ""` means no HTML part, and `ReplyTo` is a single address, so a template's reply-to cannot be cleared from the Go SDK yet (leave it empty to use the template's).
+
 ## Errors
 
 Every method returns an `*ownsend.Error` for an API error or a network failure:
@@ -217,7 +223,7 @@ Match on `Name`, not on the message. The server's names are exported as constant
 
 The SDK never retries on its own: a send repeated without an idempotency key can go out twice.
 
-To retry safely, give each logical email a stable `IdempotencyKey` (1 to 256 characters, such as `order-4821-receipt`) and retry yourself on network errors, 429 and 5xx. `(*Error).Retryable()` reports whether a retry may help. For 24 hours, a repeat with the same key and the same body returns the first answer with `Replayed` set and sends nothing again.
+To retry safely, give each logical email a stable `IdempotencyKey` (1 to 256 characters, such as `order-4821-receipt`) and retry yourself on network errors, 429 and 5xx. `(*Error).Retryable()` reports whether a retry may help. For 24 hours, a repeat with the same key and the same body sends nothing again and answers with `Replayed` set. The answer is the stored one, except when the first answer was a 202: then the replay reports the email's current state, so it may come back as 200, as 202 again, or as an error (for example `provider_error` if Cloudflare refused it in the meantime).
 
 ```go
 opts := &ownsend.SendOptions{IdempotencyKey: "order-4821-receipt"}
@@ -237,7 +243,7 @@ for attempt := 0; attempt < 4; attempt++ {
 
 The same key with a different body is `invalid_idempotent_request`; a repeat while the first request is still running is `concurrent_idempotent_requests` (retry shortly); a key whose first request was not admitted is `idempotent_request_rejected` (use a new key). In a batch, the key covers each email by its position.
 
-Do not retry a 202 (`Status == "unknown"`): the email was accepted.
+Do not resend a 202 (`Status == "unknown"`) without the same idempotency key: it may already have gone out.
 
 ## Webhooks
 
@@ -281,7 +287,7 @@ ev, err := v.Verify(body, r.Header.Get(webhook.SignatureHeader))
 
 A request is accepted when any signature matches any secret (compared in constant time) and its timestamp is within the tolerance of now. Errors wrap `webhook.ErrMissingSignature`, `ErrMalformedHeader`, `ErrTimestamp`, `ErrNoMatch` or `ErrNoSecret`.
 
-`ev.Data` is the raw `data` object. `EmailData()`, `InboundData()` and `AlertData()` decode it for email events (`email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, `email.suppressed`, `email.unknown`), `inbound.received`, and the owner's alert webhook (`alert.opened`, `alert.resolved`, `alert.test`). Deduplicate on `ev.ID`: it is stable across retries. Inbound attachment URLs in a webhook are signed links that expire 15 minutes after the delivery attempt; download them when the event arrives, or later with `client.Inbound.Attachment`.
+`ev.Data` is the raw `data` object. `EmailData()`, `InboundData()` and `AlertData()` decode it for email events (`email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, `email.suppressed`, `email.unknown`), `inbound.received`, and the owner's alert webhook (`alert.opened`, `alert.resolved`, `alert.test`). For email and inbound events, deduplicate on `ev.ID`: it is stable across retries and replays. Alert webhooks have no `id`; deduplicate them on `ev.Type` plus the alert's `id` from `AlertData()` (alert.test carries neither, so do not dedupe it). Inbound attachment URLs in a webhook are signed links that expire 15 minutes after the delivery attempt; download them when the event arrives, or later with `client.Inbound.Attachment`.
 
 `webhook.Sign(body, time.Now(), secret)` builds a valid header, for testing your handler.
 

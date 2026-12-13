@@ -15,9 +15,11 @@ const (
 	ReplayedHeader       = "Idempotent-Replayed"
 )
 
-// SendStatusUnknown is SendEmailResponse.Status when Cloudflare did not answer
-// within 15 seconds (HTTP 202). The email is not lost: do not retry it;
-// reconciliation settles the recipients and webhooks follow.
+// SendStatusUnknown is SendEmailResponse.Status for HTTP 202: Cloudflare's
+// answer was missing or unreadable (no answer within 15 seconds, a 5xx, a
+// transport failure or a malformed answer). The outcome is unknown and
+// settles later (webhooks, Emails.Get). Do not resend without the same
+// idempotency key.
 const SendStatusUnknown = "unknown"
 
 // EmailsService is the /emails resource.
@@ -32,11 +34,14 @@ type SendEmailRequest struct {
 	To   []string `json:"to,omitempty"`
 	Cc   []string `json:"cc,omitempty"`
 	Bcc  []string `json:"bcc,omitempty"`
-	// ReplyTo is one address (Ownsend accepts one only).
+	// ReplyTo is one address (Ownsend accepts one only). Empty means absent,
+	// so a template's reply-to applies; it cannot be cleared from here yet.
 	ReplyTo string `json:"reply_to,omitempty"`
 	Subject string `json:"subject,omitempty"`
-	HTML    string `json:"html,omitempty"`
-	Text    string `json:"text,omitempty"`
+	// HTML and Text are the body parts; an empty string means the part is
+	// absent (it is left out of the request). Give at least one, or a Template.
+	HTML string `json:"html,omitempty"`
+	Text string `json:"text,omitempty"`
 	// Headers maps header names to values: X-* headers or ones on
 	// Cloudflare's allowlist (In-Reply-To, List-Unsubscribe, ...).
 	Headers map[string]string `json:"headers,omitempty"`
@@ -113,8 +118,9 @@ type Template struct {
 // SendOptions are per-request options for Emails.Send.
 type SendOptions struct {
 	// IdempotencyKey (1 to 256 characters) makes the send safe to retry:
-	// for 24 hours a repeat with the same key and body returns the first
-	// answer with Replayed set, and sends nothing again.
+	// for 24 hours a repeat with the same key and body sends nothing again
+	// and answers with Replayed set. A first answer of 202 is replayed as the
+	// email's current state, so the replay may be a 200 or an error.
 	IdempotencyKey string
 }
 
@@ -123,7 +129,7 @@ type SendEmailResponse struct {
 	ID string `json:"id"`
 	// MessageID is the RFC Message-ID Cloudflare gave the message, for
 	// In-Reply-To and References. Empty for scheduled sends, 202 answers and
-	// some replays.
+	// some replays, even with HTTP 200.
 	MessageID string `json:"message_id,omitempty"`
 	// Status is SendStatusUnknown for a 202 answer, empty otherwise.
 	Status string `json:"status,omitempty"`
@@ -134,8 +140,8 @@ type SendEmailResponse struct {
 	HTTPStatus int `json:"-"`
 }
 
-// Send sends one email (POST /emails). A 202 answer (Cloudflare did not reply
-// in time) is not an error: it is returned with Status "unknown".
+// Send sends one email (POST /emails). A 202 answer (Cloudflare's answer
+// missing or unreadable) is not an error: it is returned with Status "unknown".
 func (s *EmailsService) Send(ctx context.Context, req *SendEmailRequest, opts *SendOptions) (*SendEmailResponse, error) {
 	if req == nil {
 		req = &SendEmailRequest{}
@@ -157,6 +163,7 @@ func (s *EmailsService) Send(ctx context.Context, req *SendEmailRequest, opts *S
 func isTrue(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "true") }
 
 // Email is GET /emails/{id}. Fields the server adds later are ignored.
+// String fields the server sends as null decode to "" (empty means absent).
 type Email struct {
 	Object  string   `json:"object"`
 	ID      string   `json:"id"`

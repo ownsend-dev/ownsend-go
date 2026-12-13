@@ -115,6 +115,9 @@ func TestVerifyTable(t *testing.T) {
 		{"empty header", body, "", []string{secret}, 0, ErrMissingSignature},
 		{"no secret", body, valid, nil, 0, ErrNoSecret},
 		{"empty secret", body, valid, []string{""}, 0, ErrNoSecret},
+		{"t far in the future", body, serverSignPayload([]string{secret}, body, now+10_000_000_000), []string{secret}, 0, ErrTimestamp},
+		{"t far in the past", body, serverSignPayload([]string{secret}, body, 1), []string{secret}, 0, ErrTimestamp},
+		{"t near max int64", body, "t=9223372036854775807," + goodV1, []string{secret}, 0, ErrTimestamp},
 		{"truncated v1", body, fmt.Sprintf("t=%d,%s", now, goodV1[:len(goodV1)-2]), []string{secret}, 0, ErrNoMatch},
 	}
 	for _, tc := range cases {

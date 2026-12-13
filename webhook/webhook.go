@@ -61,7 +61,9 @@ var (
 // Event is the envelope of every webhook. Alert webhooks have no ID or
 // APIVersion and carry Text and Content (for Slack and Discord) instead.
 type Event struct {
-	Type       string          `json:"type"`
+	Type string `json:"type"`
+	// ID is the event id, stable across retries: dedupe on it. Empty for
+	// alert webhooks; dedupe those on Type plus AlertData().ID.
 	ID         string          `json:"id,omitempty"`
 	CreatedAt  time.Time       `json:"created_at"`
 	APIVersion string          `json:"api_version,omitempty"`
@@ -218,7 +220,8 @@ func (v Verifier) check(payload []byte, header string) error {
 	if diff < 0 {
 		diff = -diff
 	}
-	if time.Duration(diff)*time.Second > tol {
+	// Compared in whole seconds: a Duration built from a huge diff would overflow.
+	if diff < 0 || diff > int64(tol/time.Second) {
 		return fmt.Errorf("%w: t=%d", ErrTimestamp, t)
 	}
 	matched := false

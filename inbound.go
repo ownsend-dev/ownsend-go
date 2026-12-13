@@ -189,10 +189,14 @@ func (s *InboundService) List(ctx context.Context, params *ListInboundParams) (*
 // It returns the cursor to store and pass next time: after the last message
 // fn accepted. If fn returns an error, ListAll stops and returns that error
 // with the cursor of the last message fn accepted, so nothing is skipped or
-// seen twice when polling resumes from it.
+// seen twice when polling resumes from it. A canceled ctx is checked before
+// each callback and returned the same way, with ctx.Err().
 func (s *InboundService) ListAll(ctx context.Context, after string, limit int, fn func(InboundSummary) error) (string, error) {
 	if fn == nil {
 		return after, errors.New("ownsend: ListAll needs a callback")
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	cursor := after
 	if cursor == "" {
@@ -204,6 +208,9 @@ func (s *InboundService) ListAll(ctx context.Context, after string, limit int, f
 			return cursor, err
 		}
 		for _, item := range page.Data {
+			if err := ctx.Err(); err != nil {
+				return cursor, err
+			}
 			if err := fn(item); err != nil {
 				return cursor, err
 			}
@@ -240,7 +247,7 @@ func (s *InboundService) Raw(ctx context.Context, id string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, data, err := s.c.do(ctx, request{method: http.MethodGet, path: "/inbound/" + p + "/raw", accept: "message/rfc822, */*"})
+	_, data, err := s.c.do(ctx, request{method: http.MethodGet, path: "/inbound/" + p + "/raw", accept: "message/rfc822, */*", download: true})
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +272,7 @@ func (s *InboundService) Attachment(ctx context.Context, id string, n int) (*Att
 	if n < 0 {
 		return nil, errors.New("ownsend: attachment index must be 0 or more")
 	}
-	res, data, err := s.c.do(ctx, request{method: http.MethodGet, path: "/inbound/" + p + "/attachments/" + strconv.Itoa(n), accept: "*/*"})
+	res, data, err := s.c.do(ctx, request{method: http.MethodGet, path: "/inbound/" + p + "/attachments/" + strconv.Itoa(n), accept: "*/*", download: true})
 	if err != nil {
 		return nil, err
 	}
