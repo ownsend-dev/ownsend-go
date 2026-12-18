@@ -19,7 +19,7 @@ go get github.com/ownsend-dev/ownsend-go
 import "github.com/ownsend-dev/ownsend-go"
 ```
 
-This version needs Ownsend 0.1.36 or later: on an older install `Error.RequestID` is empty and `webhook.SignatureHeader` names a header that install does not send, because both headers were renamed then, as was the `ownsend` object of an email (`Email.Ownsend`, `courier` before).
+This version needs Ownsend 0.1.36 or later: on an older install `Error.RequestID` and `Email.Ownsend` are empty, and `webhook.SignatureHeader` names a header that install does not send.
 
 ## Quick start
 
@@ -249,7 +249,7 @@ Do not resend a 202 (`Status == "unknown"`) without the same idempotency key: it
 
 ## Webhooks
 
-Ownsend signs each webhook with the `Ownsend-Signature` header. (It has this name since Ownsend 0.1.36; before, it was `Courier-Signature`.) Verify it against the raw request body, before parsing, with the `webhook` package:
+Ownsend signs each webhook with the `Ownsend-Signature` header. Verify it against the raw request body, before parsing, with the `webhook` package:
 
 ```go
 import "github.com/ownsend-dev/ownsend-go/webhook"
